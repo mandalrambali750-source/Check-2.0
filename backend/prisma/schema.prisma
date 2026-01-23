@@ -26,13 +26,30 @@ model User {
   @@map("users")
 }
 
+// Node Model - Stores information about remote VPS nodes
+model Node {
+  id        String   @id @default(cuid())
+  name      String   // e.g. "US-East-1"
+  ip        String   @unique // Public IP address of the VPS
+  location  String   // e.g. "New York, USA"
+  secret    String   // Security key for daemon authentication
+  status    String   @default("ONLINE") // "ONLINE", "OFFLINE", "MAINTENANCE"
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relationship: A node can host many servers
+  servers   Server[]
+
+  @@map("nodes")
+}
+
 // Server Model - Stores Minecraft server information
 model Server {
   id          Int     @id @default(autoincrement())
   name        String
   uuid        String  @unique
   ipAddress   String
-  port        Int     @unique // UNIQUE ensures no duplicate port assignments (crucial for multi-server setup)
+  port        Int     // No longer globally unique - will be per-node
   memory      Int     // RAM in MB
   diskSpace   Int     // Disk space in GB
   status      String  @default("provisioning") // "provisioning", "online", or "offline"
@@ -41,6 +58,10 @@ model Server {
   // Generated during provisioning, used for server command execution
   rconPassword String?  // Optional: only populated after successful provisioning
   
+  // Multi-node support
+  nodeId      String? // Which node hosts this server
+  node        Node?   @relation(fields: [nodeId], references: [id], onDelete: SetNull)
+  
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -48,5 +69,7 @@ model Server {
   userId      Int
   user        User    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  // Make port unique per node (allows same port on different nodes)
+  @@unique([nodeId, port])
   @@map("servers")
 }

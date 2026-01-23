@@ -139,6 +139,14 @@ const launchMinecraftServer = async (serverConfig) => {
       .replace(/[^a-z0-9\-]/gi, '')
       .toLowerCase()}`;
 
+    // Calculate dynamic RCON port to prevent conflicts
+    // If game port is 25565 → RCON port is 25575
+    // If game port is 25566 → RCON port is 25576
+    // If game port is 25567 → RCON port is 25577, etc.
+    const rconPort = port + 10;
+    
+    console.log(`[Docker] Port Mapping: Game=${port}, RCON=${rconPort}`);
+
     // Step 1: Create container with configuration
     const container = await docker.createContainer({
       // Image to use
@@ -160,7 +168,7 @@ const launchMinecraftServer = async (serverConfig) => {
         // Allows admin commands from web dashboard
         'ENABLE_RCON=true',
         `RCON_PASSWORD=${rconPassword}`,
-        'RCON_PORT=25575',
+        `RCON_PORT=${rconPort}`,
         
         // Gameplay settings
         'DIFFICULTY=3',                   // Hard mode
@@ -185,12 +193,16 @@ const launchMinecraftServer = async (serverConfig) => {
       // Host-level configuration
       HostConfig: {
         // Port mapping (host port -> container port)
+        // Calculate dynamic RCON port: gamePort + 10
+        // If Minecraft on 25565 → RCON on 25575
+        // If Minecraft on 25566 → RCON on 25576, etc.
+        
         PortBindings: {
           '25565/tcp': [
             { HostPort: port.toString() }  // Map container's 25565 to allocated port
           ],
           '25575/tcp': [
-            { HostPort: '25575' }          // RCON on standard port
+            { HostPort: rconPort.toString() }  // ✅ Dynamic RCON port (no conflicts!)
           ]
         },
         
@@ -260,7 +272,7 @@ const launchMinecraftServer = async (serverConfig) => {
       containerName: containerName,
       status: 'running',
       port: port,
-      rconPort: INTERNAL_RCON_PORT,
+      rconPort: rconPort,  // ✅ Dynamic RCON port, not hardcoded
       healthCheck: {
         status: inspect.State.Health?.Status || 'unknown',
         timestamp: new Date().toISOString()

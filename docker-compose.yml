@@ -1,0 +1,462 @@
+version: '3.9'
+
+################################################################################
+# LightNode Docker Compose Configuration - PRODUCTION
+#
+# Complete multi-service setup for deploying LightNode to production VPS
+# 
+# Services:
+#   - database: PostgreSQL (core data storage)
+#   - backend: Node.js Express API server
+#   - frontend: React/Vite dashboard
+#   - nginx: Reverse proxy with SSL/HTTPS
+#   - npm: Nginx Proxy Manager (easy SSL configuration)
+#
+# Networks:
+#   - lighth-network: Internal Docker network (secure)
+#
+# Volumes:
+#   - db_data: PostgreSQL persistent storage
+#   - lighth_data: Minecraft server world data
+#   - npm_data: Nginx Proxy Manager configuration
+#
+# Usage:
+#   docker-compose -f docker-compose.yml up -d
+#   docker-compose logs -f backend
+#   docker-compose ps
+#
+# Port Summary:
+#   Public (Internet-facing):
+#   - 80: HTTP (auto-redirect to 443)
+#   - 443: HTTPS (secure dashboard & API)
+#   - 25565-25599: Minecraft game servers
+#
+#   Private (Internal Docker network only):
+#   - 5432: PostgreSQL
+#   - 3000: Frontend (accessed via Nginx)
+#   - 3002: Backend (accessed via Nginx)
+#   - 81: Nginx Proxy Manager admin
+#
+################################################################################
+
+services:
+  # ============================================================================
+  # DATABASE - PostgreSQL
+  # ============================================================================
+  database:
+    image: postgres:15-alpine
+    container_name: lighth-postgres
+    
+    # Environment configuration
+    environment:
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+      POSTGRES_DB: ${DB_NAME:-lighth}
+      POSTGRES_INITDB_ARGS: "--locale=en_US.UTF-8"
+    
+    # Ports (internal network only - NOT exposed to host)
+    networks:
+      - lighth-network
+    
+    # Volume for persistent data
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      - ./scripts/init-db.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    
+    # Health check
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    
+    # Restart policy
+    restart: unless-stopped
+    
+    # Resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+        reservations:
+          cpus: '1'
+          memory: 1G
+    
+    # Logging
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  # ============================================================================
+  # BACKEND API - Node.js Express Server
+  # ============================================================================
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: lighth-backend
+    
+    # Depends on database
+    depends_on:
+      database:
+        condition: service_healthy
+    
+    # Environment configuration
+    environment:
+      # Node environment
+      NODE_ENV: production
+      DEBUG: false
+      
+      # Port configuration
+      PORT: 3002
+      SOCKET_PORT: 3002
+      
+      # Database configuration (use service name as hostname)
+      DATABASE_URL: postgresql://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@database:5432/${DB_NAME:-lighth}
+      DB_HOST: database
+      DB_PORT: 5432
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      DB_NAME: ${DB_NAME:-lighth}
+      
+      # Docker configuration
+      DOCKER_SOCKET: /var/run/docker.sock
+      DOCKER_HOST: unix:///var/run/docker.sock
+      
+      # Data persistence
+      LIGHTH_DATA_PATH: /data/minecraft-servers
+      
+      # Minecraft configuration
+      MINECRAFT_PORT_START: 25565
+      MINECRAFT_PORT_END: 25599
+      MINECRAFT_IMAGE: ${MINECRAFT_IMAGE:-itzg/minecraft-server:latest}
+      
+      # CORS configuration
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000,https://yourdomain.com}
+      
+      # API configuration
+      API_PORT: 3002
+      API_URL: ${API_URL:-https://api.yourdomain.com}
+      FRONTEND_URL: ${FRONTEND_URL:-https://yourdomain.com}
+      
+      # JWT/Auth configuration (use strong values in production)
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
+      SESSION_SECRET: ${SESSION_SECRET:-change-me-in-production}
+      
+      # Redis (optional)
+      REDIS_URL: redis://redis:6379
+    
+    # Network configuration
+    networks:
+      - lighth-network
+    
+    # Ports - Expose both for development (direct access) and Docker network
+    ports:
+      - "3002:3002"  # Backend API (accessible for local development)
+    
+    expose:
+      - "3002"       # Also expose for Nginx proxy in Docker
+    
+    # Volumes
+    volumes:
+      # Docker socket for container management
+      - /var/run/docker.sock:/var/run/docker.sock:rw
+      
+      # Minecraft server data
+      - lighth_data:/data/minecraft-servers
+      
+      # Environment file
+      - ./.env:/app/.env:ro
+    
+    # Restart policy
+    restart: unless-stopped
+    
+    # Health check
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3002/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    
+    # Resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '4'
+          memory: 4G
+        reservations:
+          cpus: '2'
+          memory: 2G
+    
+    # Logging
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  # ============================================================================
+  # FRONTEND - React/Vite Dashboard
+  # ============================================================================
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+      args:
+        VITE_API_URL: ${API_URL:-https://api.yourdomain.com}
+    container_name: lighth-frontend
+    
+    # Environment configuration
+    environment:
+      NODE_ENV: production
+      VITE_API_URL: ${API_URL:-https://api.yourdomain.com}
+    
+    # Network configuration
+    networks:
+      - lighth-network
+    
+    # Ports - Expose both for development (direct access) and Docker network
+    ports:
+      - "3000:3000"  # Frontend (accessible for local development)
+    
+    expose:
+      - "3000"       # Also expose for Nginx proxy in Docker
+    
+    # Restart policy
+    restart: unless-stopped
+    
+    # Health check
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    
+    # Resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 1G
+        reservations:
+          cpus: '1'
+          memory: 512M
+    
+    # Logging
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  # ============================================================================
+  # NGINX PROXY - Reverse Proxy & Load Balancer
+  # ============================================================================
+  nginx:
+    image: nginx:alpine
+    container_name: lighth-nginx
+    
+    # Depends on services
+    depends_on:
+      - backend
+      - frontend
+    
+    # Network configuration
+    networks:
+      - lighth-network
+    
+    # Port configuration (public-facing)
+    ports:
+      - "80:80"     # HTTP (redirect to HTTPS)
+      - "443:443"   # HTTPS (secure access)
+    
+    # Volumes
+    volumes:
+      # Nginx configuration
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      
+      # SSL certificates
+      - ./certs:/etc/nginx/certs:ro
+      
+      # Nginx proxy manager data (if using NPM)
+      - npm_data:/etc/nginx/conf.d
+    
+    # Restart policy
+    restart: unless-stopped
+    
+    # Health check
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    
+    # Resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+        reservations:
+          cpus: '0.5'
+          memory: 256M
+    
+    # Logging
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  # ============================================================================
+  # NGINX PROXY MANAGER - Web-based SSL/Proxy Configuration
+  # ============================================================================
+  npm:
+    image: 'jc21/nginx-proxy-manager:latest'
+    container_name: lighth-npm
+    
+    # Depends on database for storing configuration
+    depends_on:
+      database:
+        condition: service_healthy
+    
+    # Network configuration
+    networks:
+      - lighth-network
+    
+    # Port configuration
+    ports:
+      - "81:81"     # Admin panel (configure proxy hosts here)
+      - "80:80"     # HTTP (forwarded to Nginx)
+      - "443:443"   # HTTPS (forwarded to Nginx)
+    
+    # Environment configuration
+    environment:
+      DB_MYSQL_HOST: database
+      DB_MYSQL_PORT: 5432
+      DB_MYSQL_USER: ${DB_USER:-postgres}
+      DB_MYSQL_PASSWORD: ${DB_PASSWORD:-postgres}
+      DB_MYSQL_NAME: npm_db
+      DISABLE_IPV6: 'true'
+    
+    # Volumes
+    volumes:
+      # Configuration persistence
+      - npm_data:/data
+      - npm_db_data:/etc/letsencrypt
+    
+    # Restart policy
+    restart: unless-stopped
+    
+    # Resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+        reservations:
+          cpus: '0.5'
+          memory: 256M
+    
+    # Logging
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  # ============================================================================
+  # REDIS - Optional Cache/Session Store (commented out - enable if needed)
+  # ============================================================================
+  # redis:
+  #   image: redis:7-alpine
+  #   container_name: lighth-redis
+  #   networks:
+  #     - lighth-network
+  #   expose:
+  #     - "6379"
+  #   restart: unless-stopped
+
+################################################################################
+# NETWORKS - Define custom network for service communication
+################################################################################
+networks:
+  lighth-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.25.0.0/16
+
+################################################################################
+# VOLUMES - Define persistent storage
+################################################################################
+volumes:
+  # PostgreSQL data
+  db_data:
+    driver: local
+  
+  # Minecraft server world data
+  lighth_data:
+    driver: local
+  
+  # Nginx Proxy Manager configuration
+  npm_data:
+    driver: local
+  
+  # Nginx Proxy Manager database
+  npm_db_data:
+    driver: local
+
+################################################################################
+# NOTES & TROUBLESHOOTING
+################################################################################
+#
+# 1. CREATE .env FILE:
+#    Copy from .env.example and update values:
+#    - DB_USER, DB_PASSWORD, DB_NAME
+#    - JWT_SECRET, SESSION_SECRET (use `openssl rand -hex 32`)
+#    - API_URL, FRONTEND_URL (your domain)
+#    - CORS_ORIGIN (allowed domains)
+#
+# 2. SETUP SSL/HTTPS:
+#    - Access Nginx Proxy Manager at http://YOUR-IP:81
+#    - Default: admin@example.com / changeme
+#    - Create proxy host for your domain
+#    - Enable "Let's Encrypt" for free SSL
+#
+# 3. FIREWALL CONFIGURATION:
+#    sudo ufw allow 80/tcp
+#    sudo ufw allow 443/tcp
+#    sudo ufw allow 25565:25599/tcp
+#    sudo ufw allow 25565:25599/udp
+#
+# 4. DATABASE INITIALIZATION:
+#    - Runs init-db.sql from scripts/ automatically
+#    - Creates Prisma tables on first run
+#
+# 5. VOLUME BACKUPS:
+#    docker run --rm -v lighth_data:/data -v $(pwd):/backup \
+#      busybox tar czf /backup/minecraft-backup.tar.gz -C /data .
+#
+# 6. VIEW LOGS:
+#    docker-compose logs -f [service-name]
+#    docker-compose logs backend
+#    docker-compose logs frontend
+#
+# 7. RESTART SERVICES:
+#    docker-compose restart [service-name]
+#    docker-compose restart backend
+#
+# 8. SCALE PRODUCTION:
+#    - Increase replica limits in deploy.resources
+#    - Use load balancer (Nginx handles this)
+#    - Monitor with: docker stats
+#
+################################################################################

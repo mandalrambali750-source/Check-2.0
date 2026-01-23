@@ -1,26 +1,123 @@
 {
-  "image": "mcr.microsoft.com/devcontainers/universal:2",
+  "name": "LightNode - Minecraft Multi-Node Management System",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:18-ubuntu-22.04",
+  
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {},
+    "ghcr.io/devcontainers/features/github-cli:latest": {}
+  },
+
+  "forwardPorts": [
+    3000,
+    3002,
+    5432,
+    81,
+    80,
+    443
+  ],
+
+  "portsAttributes": {
+    "3000": {
+      "label": "Frontend Dashboard",
+      "onAutoForward": "openPreview",
+      "visibility": "public"
+    },
+    
+    "3002": {
+      "label": "Backend API + WebSocket",
+      "onAutoForward": "notify",
+      "visibility": "public"
+    },
+    
+    "5432": {
+      "label": "PostgreSQL (Private)",
+      "onAutoForward": "silent",
+      "visibility": "private"
+    },
+    
+    "25565": {
+      "label": "Minecraft Server 1",
+      "onAutoForward": "notify",
+      "visibility": "public"
+    },
+    
+    "81": {
+      "label": "Nginx Proxy Manager",
+      "onAutoForward": "notify",
+      "visibility": "private"
+    },
+    
+    "443": {
+      "label": "HTTPS",
+      "onAutoForward": "notify",
+      "visibility": "public"
+    }
+  },
+
   "hostRequirements": {
-    "cpus": 4
+    "cpus": 4,
+    "memory": "8gb"
   },
-  "waitFor": "onCreateCommand",
-  "updateContentCommand": "npm install",
-  "postCreateCommand": "",
+  
+  "waitFor": "postCreateCommand",
+  "updateContentCommand": "npm install && cd backend && npm install && cd ..",
+  "postCreateCommand": "echo '✅ LightNode dev container ready! Ports: 3000 (Frontend), 3002 (Backend), 5432 (DB)'",
+  
   "postAttachCommand": {
-    "server": "npm start"
+    "frontend": "cd . && npm run dev",
+    "backend": "cd backend && npm start"
   },
+
+  "remoteEnv": {
+    "NODE_ENV": "development",
+    "PORT": "3002",
+    "SOCKET_PORT": "3002",
+    "DATABASE_URL": "postgresql://postgres:postgres@localhost:5432/lighth",
+    "VITE_API_URL": "http://localhost:3002",
+    "DOCKER_HOST": "unix:///var/run/docker.sock"
+  },
+
   "customizations": {
+    "vscode": {
+      "extensions": [
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode",
+        "ms-vscode.makefile-tools",
+        "prisma.prisma",
+        "eamodio.gitlens",
+        "ms-docker.docker",
+        "DavidAnson.vscode-markdownlint"
+      ],
+      
+      "settings": {
+        "editor.formatOnSave": true,
+        "editor.defaultFormatter": "esbenp.prettier-vscode",
+        "editor.rulers": [80, 120],
+        "files.exclude": {
+          "**/.git": true,
+          "**/node_modules": true,
+          "**/.venv": true,
+          "**/*.log": true
+        },
+        "editor.codeActionsOnSave": {
+          "source.fixAll.eslint": true
+        }
+      }
+    },
+    
     "codespaces": {
       "openFiles": [
+        "README.md",
         "src/App.jsx"
       ]
     }
   },
-  "portsAttributes": {
-    "3000": {
-      "label": "Application",
-      "onAutoForward": "openPreview"
-    }
-  },
-  "forwardPorts": [3000]
+
+  "mounts": [
+    "source=/var/run/docker.sock,target=/var/run/docker.sock,type=bind"
+  ],
+
+  "remoteUser": "node",
+  "shutdownAction": "stopContainer",
+  "workspaceFolder": "/workspaces/Check-2.0"
 }

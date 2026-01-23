@@ -77,11 +77,9 @@ const ServerConsole = ({ serverId, onConnectionChange }) => {
       return;
     }
 
-    console.log('[Console] Connecting to WebSocket...');
-
     // Connect to Socket.io server
     const socket = io(
-      process.env.REACT_APP_SOCKET_URL || 'http://localhost:3002',
+      import.meta.env.VITE_SOCKET_URL || 'http://localhost:3002',
       {
         auth: {
           token: token, // Send JWT token for authentication
@@ -104,7 +102,6 @@ const ServerConsole = ({ serverId, onConnectionChange }) => {
 
     // Connection established
     socket.on('connect', () => {
-      console.log('[Console] ✅ WebSocket connected');
       setIsConnected(true);
       setError(null);
       if (onConnectionChange) onConnectionChange(true);
@@ -120,7 +117,6 @@ const ServerConsole = ({ serverId, onConnectionChange }) => {
 
     // Receive console errors
     socket.on('console-error', (message) => {
-      console.error('[Console] Error:', message);
       setError(message);
       if (term) {
         term.write(`\r\n🔴 Error: ${message}\r\n`);
@@ -129,7 +125,6 @@ const ServerConsole = ({ serverId, onConnectionChange }) => {
 
     // Handle disconnection
     socket.on('disconnect', () => {
-      console.log('[Console] 🔌 WebSocket disconnected');
       setIsConnected(false);
       if (onConnectionChange) onConnectionChange(false);
       if (term) {
@@ -140,7 +135,6 @@ const ServerConsole = ({ serverId, onConnectionChange }) => {
     // Handle connection errors
     socket.on('connect_error', (error) => {
       console.error('[Console] Connection error:', error);
-      setError(error.message);
       if (term) {
         term.write(`\r\n🔴 Connection error: ${error.message}\r\n`);
       }
@@ -149,7 +143,6 @@ const ServerConsole = ({ serverId, onConnectionChange }) => {
     // Handle authentication errors
     socket.on('error', (message) => {
       console.error('[Console] Socket error:', message);
-      setError(message);
       if (term) {
         term.write(`\r\n🔴 Error: ${message}\r\n`);
       }
@@ -190,8 +183,8 @@ const ServerConsole = ({ serverId, onConnectionChange }) => {
           });
         }
       } catch (err) {
-        console.warn('[Console] Resize error:', err.message);
-      }
+        // Silently fail on resize errors (browser constraint)
+      }// Silently fail on resize errors
     };
 
     window.addEventListener('resize', handleResize);

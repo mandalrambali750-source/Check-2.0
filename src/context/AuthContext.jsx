@@ -59,7 +59,7 @@ export const AuthProvider = ({ children }) => {
 
     try {
       const response = await fetch(
-        `${process.env.REACT_APP_API_URL || 'http://localhost:3002'}/api/auth/login`,
+        `${import.meta.env.VITE_API_URL || 'http://localhost:3002'}/api/auth/login`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -105,7 +105,7 @@ export const AuthProvider = ({ children }) => {
 
     try {
       const response = await fetch(
-        `${process.env.REACT_APP_API_URL || 'http://localhost:3002'}/api/auth/register`,
+        `${import.meta.env.VITE_API_URL || 'http://localhost:3002'}/api/auth/register`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },

@@ -4,7 +4,7 @@ const jwt = require('jsonwebtoken');
  * Middleware to verify JWT token and extract user info
  * This protects routes that require authentication
  */
-const authMiddleware = (req, res, next) => {
+const authenticate = (req, res, next) => {
   try {
     // Get token from Authorization header
     const token = req.headers.authorization?.split(' ')[1];
@@ -22,4 +22,25 @@ const authMiddleware = (req, res, next) => {
   }
 };
 
-module.exports = { authMiddleware };
+/**
+ * Role-based authorization middleware
+ * Usage: authorize(['admin', 'moderator'])
+ */
+const authorize = (allowedRoles = []) => {
+  return (req, res, next) => {
+    if (!req.user) {
+      return res.status(401).json({ message: 'Not authenticated' });
+    }
+
+    if (allowedRoles.length > 0 && !allowedRoles.includes(req.user.role)) {
+      return res.status(403).json({ message: 'Insufficient permissions' });
+    }
+
+    next();
+  };
+};
+
+// Legacy alias for backward compatibility
+const authMiddleware = authenticate;
+
+module.exports = { authenticate, authorize, authMiddleware };

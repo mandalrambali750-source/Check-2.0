@@ -5,6 +5,7 @@ const cors = require('cors');
 const initSocketServer = require('./lib/socket');
 const authRoutes = require('./src/routes/authRoutes');
 const serverRoutes = require('./src/routes/serverRoutes');
+const nodeRoutes = require('./src/routes/nodeRoutes');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -53,6 +54,7 @@ app.use((req, res, next) => {
 // Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/servers', serverRoutes);
+app.use('/api/nodes', nodeRoutes);
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {
@@ -96,6 +98,12 @@ httpServer.listen(SOCKET_PORT, '0.0.0.0', () => {
   console.log(`   - PUT    /api/servers/:id           - Update server (requires JWT)`);
   console.log(`   - DELETE /api/servers/:id           - Delete server (requires JWT)`);
   console.log(`   - POST   /api/servers/:id/power     - Control server power (requires JWT)`);
+  console.log(`   - POST   /api/nodes/create          - Add new VPS node (admin only)`);
+  console.log(`   - GET    /api/nodes                 - List all nodes (requires JWT)`);
+  console.log(`   - GET    /api/nodes/:id             - Get node details (requires JWT)`);
+  console.log(`   - GET    /api/nodes/:id/health      - Check node health (requires JWT)`);
+  console.log(`   - PUT    /api/nodes/:id             - Update node (admin only)`);
+  console.log(`   - DELETE /api/nodes/:id             - Remove node (admin only)`);
   console.log(`   - GET    /api/health                - Health check\n`);
   
   console.log(`🎮 WebSocket Events:`);

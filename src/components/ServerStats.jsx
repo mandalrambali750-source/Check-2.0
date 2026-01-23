@@ -8,7 +8,8 @@ const ServerStats = ({ serverId }) => {
   const { token } = useAuth();
 
   useEffect(() => {
-    const socket = io('http://localhost:3002', {
+    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3002';
+    const socket = io(apiUrl, {
       auth: { token },
       query: { serverId }
     });
@@ -18,7 +19,7 @@ const ServerStats = ({ serverId }) => {
     });
 
     socket.on('connect_error', (error) => {
-      console.error('Stats connection error:', error);
+      // Connection error handled silently, status will update when connected
     });
 
     return () => socket.disconnect();

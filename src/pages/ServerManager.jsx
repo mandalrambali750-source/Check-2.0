@@ -51,7 +51,7 @@ const ServerManager = () => {
 
       try {
         const response = await fetch(
-          `${process.env.REACT_APP_API_URL || 'http://localhost:3002'}/api/servers/${serverId}`,
+          `${import.meta.env.VITE_API_URL || 'http://localhost:3002'}/api/servers/${serverId}`,
           {
             headers: {
               'Authorization': `Bearer ${token}`,

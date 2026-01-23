@@ -44,7 +44,6 @@ const getServersByUser = async (req, res) => {
       servers,
     });
   } catch (error) {
-    console.error(error);
     res.status(500).json({ message: 'Server error retrieving servers' });
   }
 };
@@ -113,11 +112,8 @@ const createServer = async (req, res) => {
         },
       });
 
-      console.log(`[Server Creation] Server ${server.id} provisioned successfully on port ${provisioningData.port}`);
-
       // Step 2: Launch Docker container using provisioned credentials
       try {
-        console.log(`[Docker Launch] Launching Minecraft server in container...`);
         
         const dockerResult = await launchMinecraftServer({
           serverId: server.id,
@@ -127,8 +123,6 @@ const createServer = async (req, res) => {
           memory: server.memory,
           version: 'LATEST' // Can be made configurable later
         });
-
-        console.log(`[Docker Launch] ✅ Container launched: ${dockerResult.containerId.substring(0, 12)}`);
 
         // Update server with Docker container info and mark as online
         updatedServer = await prisma.server.update({
@@ -141,9 +135,6 @@ const createServer = async (req, res) => {
 
         console.log(`[Server Creation] Server ${server.id} is now ONLINE and accepting players`);
       } catch (dockerError) {
-        console.error(`[Docker Launch Error] Failed to launch container:`, dockerError.message);
-        
-        // Container launch failed, mark server as waiting
         await prisma.server.update({
           where: { id: server.id },
           data: { status: 'waiting' }, // Waiting for Docker fix
@@ -251,7 +242,6 @@ const getServerById = async (req, res) => {
       server,
     });
   } catch (error) {
-    console.error(error);
     res.status(500).json({ message: 'Server error retrieving server' });
   }
 };

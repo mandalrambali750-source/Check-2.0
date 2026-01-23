@@ -47,7 +47,7 @@ const ServerControls = ({ serverId, currentStatus, onStatusChange }) => {
       console.log(`[Controls] Sending power action: ${action}`);
 
       const response = await fetch(
-        `${process.env.REACT_APP_API_URL || 'http://localhost:3002'}/api/servers/${serverId}/power`,
+        `${import.meta.env.VITE_API_URL || 'http://localhost:3002'}/api/servers/${serverId}/power`,
         {
           method: 'POST',
           headers: {

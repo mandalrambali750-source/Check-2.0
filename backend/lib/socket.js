@@ -57,17 +57,14 @@ function initSocketServer(httpServer) {
       const token = socket.handshake.auth.token;
 
       if (!token) {
-        console.warn(`[Socket Auth] Connection rejected: No token provided`);
         return next(new Error('Authentication error: No token provided'));
       }
 
       // Verify JWT token
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
       socket.user = decoded; // Attach user info to socket
-      console.log(`[Socket Auth] ✅ User ${decoded.email} authenticated`);
       next();
     } catch (error) {
-      console.warn(`[Socket Auth] Connection rejected: ${error.message}`);
       next(new Error('Authentication error: Invalid or expired token'));
     }
   });
@@ -80,8 +77,6 @@ function initSocketServer(httpServer) {
     const serverId = socket.handshake.query.serverId;
     const userId = socket.user.id;
     let dockerStream = null;
-
-    console.log(`[Console] 🔌 User ${socket.user.email} connected to console for server ${serverId}`);
 
     // Initialize console connection
     (async () => {
@@ -97,7 +92,6 @@ function initSocketServer(httpServer) {
         if (!server) {
           socket.emit('console-error', 'Server not found or access denied');
           socket.disconnect();
-          console.warn(`[Console] ❌ Server ${serverId} not found for user ${userId}`);
           return;
         }
 
