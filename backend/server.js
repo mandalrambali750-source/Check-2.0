@@ -19,17 +19,17 @@ const corsOptions = {
       return callback(null, true);
     }
     
-    // Allow localhost
+    // Allow localhost for local development
     if (origin.includes('localhost') || origin.includes('127.0.0.1')) {
       return callback(null, true);
     }
     
-    // Allow codespace domains (ends with .app.github.dev)
+    // Allow ALL codespace domains (.app.github.dev) - supports multi-user sharing
     if (origin.includes('.app.github.dev')) {
       return callback(null, true);
     }
     
-    // Allow any origin in development (can be restricted in production)
+    // Development: allow any origin
     callback(null, true);
   },
   credentials: true,

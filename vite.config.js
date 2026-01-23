@@ -8,8 +8,11 @@ export default defineConfig({
     host: '0.0.0.0',  // Allow all network interfaces
     middlewareMode: false,
     hmr: {
-      host: 'localhost',  // For local development
-      port: 3000
+      // For Codespaces: use port 443 to connect through GitHub proxy
+      // For local dev: uses localhost
+      host: process.env.CODESPACE_NAME ? undefined : 'localhost',
+      port: process.env.CODESPACE_NAME ? 443 : 3000,
+      protocol: process.env.CODESPACE_NAME ? 'wss' : 'ws'
     }
   },
   build: {
